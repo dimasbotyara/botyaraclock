@@ -127,6 +127,9 @@ jobs:
 
   publish:
     name: Publish GitHub release
+    # A temporary outage or capacity limit on one hosted OS must not prevent
+    # publishing the packages built by the other successful jobs.
+    if: ${{ always() && needs.python-package.result == 'success' }}
     needs: [standalone, python-package]
     runs-on: ubuntu-latest
     steps:
