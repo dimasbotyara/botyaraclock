@@ -6,9 +6,6 @@ __pycache__/
 *.pyo
 *.pyd
 
-# Локальные сохранения и данные игрока (чтобы не перетереть чужие сейвы)
-save_data.json
-
 # Виртуальное окружение (если вдруг создашь его в этой папке)
 venv/
 .venv/
@@ -20,3 +17,11 @@ Thumbs.db
 
 # Настройки PyCharm / IntelliJ IDEA
 .idea/
+
+# Артефакты сборки и упаковки
+build/
+dist/
+*.egg-info/
+release/
+.pytest_cache/
+.mypy_cache/

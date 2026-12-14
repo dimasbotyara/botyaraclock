@@ -3,7 +3,7 @@
 A modern, feature-rich clock application built with Python and PyQt6.
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Python](https://img.shields.io/badge/python-3.8+-blue.svg)
+![Python](https://img.shields.io/badge/python-3.9+-blue.svg)
 ![PyQt6](https://img.shields.io/badge/PyQt6-6.5+-green.svg)
 
 ## ✨ Features
@@ -30,23 +30,23 @@ A modern, feature-rich clock application built with Python and PyQt6.
 
 ### Requirements
 
-- **Python 3.8+**
+- **Python 3.9+**
 - **PyQt6 6.5+**
-- **pytz**
+- **pytz** (timezone data)
 - **plyer** (for notifications)
+- **platformdirs** (OS-specific configuration directories)
 
 ### Linux (Arch/Manjaro)
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/botyaraclock.git
+git clone https://github.com/dimasbotyara/botyaraclock.git
 cd botyaraclock
 
-# Install system dependencies
-sudo pacman -S python-pyqt6 python-pytz
-
-# Install plyer
-pip install --user plyer
+# Create a virtual environment and install all runtime dependencies
+python3 -m venv venv
+source venv/bin/activate
+python -m pip install -r requirements.txt
 
 # Run the application
 python main.py
@@ -56,7 +56,7 @@ python main.py
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/botyaraclock.git
+git clone https://github.com/dimasbotyara/botyaraclock.git
 cd botyaraclock
 
 # Create virtual environment
@@ -74,7 +74,7 @@ python main.py
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/botyaraclock.git
+git clone https://github.com/dimasbotyara/botyaraclock.git
 cd botyaraclock
 
 # Create virtual environment
@@ -92,7 +92,7 @@ python main.py
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/botyaraclock.git
+git clone https://github.com/dimasbotyara/botyaraclock.git
 cd botyaraclock
 
 # Create virtual environment
@@ -133,9 +133,14 @@ On first run, a setup wizard will guide you through:
 3. **Time format** (24H / 12H)
 4. **Visible pages** (choose which features to display)
 
-Configuration is saved in:
-- **Linux/macOS**: `~/.config/botyaraclock/config.json`
-- **Windows**: `%USERPROFILE%\.config\botyaraclock\config.json`
+Configuration is saved in the operating system's per-user configuration directory via
+[`platformdirs`](https://platformdirs.readthedocs.io/):
+
+- **Linux**: `$XDG_CONFIG_HOME/botyaraclock/config.json` or `~/.config/botyaraclock/config.json`
+- **macOS**: `~/Library/Application Support/botyaraclock/config.json`
+- **Windows**: `%LOCALAPPDATA%\botyaraclock\config.json`
+
+The application never writes configuration files to the project or executable directory.
 
 ## 📋 Usage
 
@@ -195,6 +200,33 @@ Configuration is saved in:
 - Toggle visible pages
 - Window size preferences
 - Reset to defaults
+
+## 📦 Packaging and releases
+
+The project includes `pyproject.toml`, so it can be installed as a package:
+
+```bash
+python -m pip install .
+# or use the console entry point
+botyaraclock
+```
+
+The tracked font and its OFL license are declared as package data. The
+PyInstaller specification also bundles the complete `resources/` directory,
+so standalone builds do not depend on files from the source checkout.
+
+Releases are created automatically by GitHub Actions when a semantic-version
+tag is pushed:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The release workflow publishes Linux, Windows, and macOS standalone ZIP
+archives together with the Python wheel and source archive. CI also validates
+all declared runtime dependencies, compiles the sources, runs tests, and
+builds the Python distributions.
 
 ## 🤝 Contributing
 

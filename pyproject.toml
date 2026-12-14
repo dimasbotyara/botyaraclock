@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "botyaraclock"
+version = "0.1.0"
+description = "A modern, feature-rich desktop clock application"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+dependencies = [
+    "PyQt6>=6.5.0",
+    "pytz>=2023.3",
+    "plyer>=2.1.0",
+    "platformdirs>=4.0.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/dimasbotyara/botyaraclock"
+Repository = "https://github.com/dimasbotyara/botyaraclock"
+Issues = "https://github.com/dimasbotyara/botyaraclock/issues"
+
+[project.scripts]
+botyaraclock = "main:main"
+
+[tool.setuptools]
+include-package-data = true
+py-modules = [
+    "app",
+    "config",
+    "i18n",
+    "main",
+    "paths",
+    "setup_wizard",
+    "themes",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["pages*", "widgets*", "resources*"]
+
+[tool.setuptools.package-data]
+resources = ["fonts/*.ttf", "fonts/*.txt"]
+
+[tool.setuptools.exclude-package-data]
+"*" = ["__pycache__/*", "*.py[cod]"]

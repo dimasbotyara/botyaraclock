@@ -1,6 +1,35 @@
+"""Persistent application settings.
+
+Only user-editable data is written by this module.  The configuration file is
+stored in the platform's per-user configuration directory instead of beside
+the source code or executable.
+"""
+
+from copy import deepcopy
 import json
 import os
 from pathlib import Path
+import sys
+
+try:
+    from platformdirs import user_config_path
+except ImportError:  # pragma: no cover - dependency is installed in normal use
+    def user_config_path(appname: str) -> Path:
+        """Small fallback for starting the app before dependencies are installed."""
+
+        if sys.platform == "win32":
+            base_dir = os.environ.get("LOCALAPPDATA") or (
+                Path.home() / "AppData" / "Local"
+            )
+        elif sys.platform == "darwin":
+            base_dir = Path.home() / "Library" / "Application Support"
+        else:
+            base_dir = os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config")
+        return Path(base_dir) / appname
+
+
+APP_NAME = "botyaraclock"
+CONFIG_FILENAME = "config.json"
 
 
 DEFAULT_CONFIG = {
@@ -39,6 +68,12 @@ DEFAULT_CONFIG = {
 }
 
 
+def get_config_dir() -> Path:
+    """Return BotyaraClock's OS-specific per-user configuration directory."""
+
+    return Path(user_config_path(APP_NAME))
+
+
 class Config:
     _instance = None
 
@@ -53,28 +88,55 @@ class Config:
             return
         self._initialized = True
 
-        self._config_dir = Path(os.path.expanduser("~")) / ".config" / "botyaraclock"
-        self._config_file = self._config_dir / "config.json"
-        self._data = dict(DEFAULT_CONFIG)
+        self._config_dir = get_config_dir()
+        self._config_file = self._config_dir / CONFIG_FILENAME
+        self._data = deepcopy(DEFAULT_CONFIG)
         self._load()
 
+    @property
+    def config_dir(self) -> Path:
+        """Directory used for user configuration files."""
+
+        return self._config_dir
+
+    @property
+    def config_file(self) -> Path:
+        """Full path to the JSON configuration file."""
+
+        return self._config_file
+
     def _load(self):
-        if self._config_file.exists():
-            try:
-                with open(self._config_file, "r", encoding="utf-8") as f:
-                    saved = json.load(f)
-                for key, value in saved.items():
-                    self._data[key] = value
-            except (json.JSONDecodeError, IOError):
-                pass
+        if not self._config_file.is_file():
+            return
+
+        try:
+            saved = json.loads(self._config_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return
+
+        if isinstance(saved, dict):
+            self._data.update(saved)
 
     def save(self):
-        self._config_dir.mkdir(parents=True, exist_ok=True)
+        """Persist settings atomically in the OS configuration directory."""
+
+        temporary_file = self._config_file.with_name(
+            f".{self._config_file.name}.tmp"
+        )
         try:
-            with open(self._config_file, "w", encoding="utf-8") as f:
-                json.dump(self._data, f, indent=4, ensure_ascii=False)
-        except IOError:
-            pass
+            self._config_dir.mkdir(parents=True, exist_ok=True)
+            temporary_file.write_text(
+                json.dumps(self._data, indent=4, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
+            temporary_file.replace(self._config_file)
+        except (OSError, TypeError, ValueError):
+            # Settings should never prevent the clock from starting, for
+            # example when the config directory is read-only.
+            try:
+                temporary_file.unlink(missing_ok=True)
+            except OSError:
+                pass
 
     def get(self, key, default=None):
         return self._data.get(key, default)
@@ -83,7 +145,7 @@ class Config:
         self._data[key] = value
 
     def reset(self):
-        self._data = dict(DEFAULT_CONFIG)
+        self._data = deepcopy(DEFAULT_CONFIG)
         self._data["first_run"] = False
         self.save()
 

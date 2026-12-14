@@ -1,0 +1,4 @@
+# Development and release tooling
+-r requirements.txt
+build>=1.2.0
+pyinstaller>=6.0.0
