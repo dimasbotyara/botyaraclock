@@ -1,0 +1,6 @@
+include LICENSE
+include README.md
+include botyaraclock.spec
+include requirements.txt
+include requirements-dev.txt
+recursive-include resources/fonts *.ttf *.txt

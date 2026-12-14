@@ -1,0 +1,151 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+env:
+  PYTHON_VERSION: "3.11"
+
+jobs:
+  standalone:
+    name: Build ${{ matrix.os }} application
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -r requirements-dev.txt
+
+      - name: Build standalone executable
+        run: python -m PyInstaller --noconfirm --clean botyaraclock.spec
+
+      - name: Archive standalone executable
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          RUNNER_PLATFORM: ${{ runner.os }}
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from shutil import make_archive
+
+          executable_name = "BotyaraClock.exe" if os.name == "nt" else "BotyaraClock"
+          executable = Path("dist") / executable_name
+          if not executable.is_file():
+              raise SystemExit(f"Missing PyInstaller output: {executable}")
+
+          release_dir = Path("release")
+          release_dir.mkdir(exist_ok=True)
+          archive_base = release_dir / (
+              f"BotyaraClock-{os.environ['RELEASE_TAG']}-"
+              f"{os.environ['RUNNER_PLATFORM'].lower()}"
+          )
+          make_archive(
+              str(archive_base),
+              "zip",
+              root_dir=executable.parent,
+              base_dir=executable.name,
+          )
+          PY
+
+      - name: Upload standalone artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: standalone-${{ matrix.os }}
+          path: release/*.zip
+          if-no-files-found: error
+
+  python-package:
+    name: Build Python package
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Set package version from the Git tag
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          python - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          version = os.environ["RELEASE_TAG"].removeprefix("v")
+          if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+              raise SystemExit(f"Tag is not a semantic version: {version}")
+
+          pyproject = Path("pyproject.toml")
+          contents = pyproject.read_text(encoding="utf-8")
+          updated, replacements = re.subn(
+              r'^version = ".*"$',
+              f'version = "{version}"',
+              contents,
+              count=1,
+              flags=re.MULTILINE,
+          )
+          if replacements != 1:
+              raise SystemExit("Could not update the project version")
+          pyproject.write_text(updated, encoding="utf-8")
+          PY
+
+      - name: Build wheel and source archive
+        run: python -m pip install --upgrade pip build && python -m build
+
+      - name: Upload Python packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-package
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub release
+    needs: [standalone, python-package]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+
+      - name: Create release and attach artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" \
+              --verify-tag \
+              --title "BotyaraClock $RELEASE_TAG" \
+              --generate-notes
+          fi
+
+          find release-assets -type f -print0 | \
+            xargs -0 gh release upload "$RELEASE_TAG" --clobber

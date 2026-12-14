@@ -1,15 +1,11 @@
-import sys
-import os
-from pathlib import Path
-
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget, QHBoxLayout, QStackedWidget,
     QSystemTrayIcon, QMenu, QApplication
 )
-from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QIcon, QFontDatabase, QFont, QAction
+from PyQt6.QtGui import QFontDatabase, QAction
 
 from config import Config
+from paths import resource_path
 from themes import build_stylesheet
 from i18n import tr
 from widgets.sidebar import Sidebar, PAGE_ORDER
@@ -40,8 +36,8 @@ class BotyaraClock(QMainWindow):
             self._switch_page("clock")
 
     def _load_fonts(self):
-        fonts_dir = Path(__file__).parent / "resources" / "fonts"
-        if fonts_dir.exists():
+        fonts_dir = resource_path("fonts")
+        if fonts_dir.is_dir():
             for font_file in fonts_dir.glob("*.ttf"):
                 font_id = QFontDatabase.addApplicationFont(str(font_file))
                 if font_id >= 0:
