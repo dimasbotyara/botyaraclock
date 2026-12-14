@@ -141,6 +141,7 @@ jobs:
       - name: Create release and attach artifacts
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
@@ -150,5 +151,6 @@ jobs:
               --generate-notes
           fi
 
-          find release-assets -type f -print0 | \
-            xargs -0 gh release upload "$RELEASE_TAG" --clobber
+          while IFS= read -r -d '' asset; do
+            gh release upload "$RELEASE_TAG" "$asset" --clobber
+          done < <(find release-assets -type f -print0)
