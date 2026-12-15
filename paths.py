@@ -1,4 +1,4 @@
-"""Helpers for locating files shipped with BotyaraClock.
+"""Helpers for locating files shipped with botyaraclock.
 
 The application can run directly from a checkout, from an installed wheel, or
 from a PyInstaller bundle.  Keeping this logic in one place prevents resource

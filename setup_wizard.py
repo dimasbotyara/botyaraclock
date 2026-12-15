@@ -19,7 +19,7 @@ class SetupWizard(QDialog):
         self._selected_format = "24h"
         self._selected_pages = list(DEFAULT_CONFIG["visible_pages"])
 
-        self.setWindowTitle("BotyaraClock Setup")
+        self.setWindowTitle("botyaraclock setup")
         self.setMinimumSize(600, 500)
         self.setMaximumSize(800, 650)
         self.setModal(True)

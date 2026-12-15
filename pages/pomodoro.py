@@ -4,7 +4,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import QTimer, Qt
 
-from config import Config
+from config import APP_NAME, Config
 from i18n import tr
 from widgets.circular_progress import CircularProgress
 
@@ -331,7 +331,7 @@ class PomodoroPage(QWidget):
                 plyer_notification.notify(
                     title=title,
                     message=message,
-                    app_name="BotyaraClock",
+                    app_name=APP_NAME,
                     timeout=10,
                 )
             except Exception:

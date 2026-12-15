@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import config
-from config import Config, DEFAULT_CONFIG, get_config_dir
+from config import APP_NAME, Config, DEFAULT_CONFIG, get_config_dir
 from paths import application_root, resource_path
 
 
@@ -19,6 +19,9 @@ class ResourcePathTests(unittest.TestCase):
 
 
 class ConfigTests(unittest.TestCase):
+    def test_application_name_is_lowercase(self):
+        self.assertEqual(APP_NAME, APP_NAME.lower())
+
     def setUp(self):
         self._old_instance = Config._instance
         Config._instance = None

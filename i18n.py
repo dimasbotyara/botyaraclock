@@ -1,7 +1,7 @@
 TRANSLATIONS = {
     "app_title": {
-        "en": "BotyaraClock",
-        "ru": "BotyaraClock",
+        "en": "botyaraclock",
+        "ru": "botyaraclock",
     },
     "clock": {
         "en": "Clock",
@@ -376,8 +376,8 @@ TRANSLATIONS = {
         "ru": "О программе",
     },
     "about_text": {
-        "en": "BotyaraClock\nA modern clock application\nMade with love using Python & PyQt6",
-        "ru": "BotyaraClock\nСовременное приложение часов\nСделано с любовью на Python и PyQt6",
+        "en": "botyaraclock\nA modern clock application\nMade with love using Python & PyQt6",
+        "ru": "botyaraclock\nСовременное приложение часов\nСделано с любовью на Python и PyQt6",
     },
     "save": {
         "en": "Save",
@@ -392,8 +392,8 @@ TRANSLATIONS = {
         "ru": "Применить",
     },
     "setup_welcome": {
-        "en": "Welcome to BotyaraClock!",
-        "ru": "Добро пожаловать в BotyaraClock!",
+        "en": "Welcome to botyaraclock!",
+        "ru": "Добро пожаловать в botyaraclock!",
     },
     "setup_language": {
         "en": "Choose your language:",
@@ -412,8 +412,8 @@ TRANSLATIONS = {
         "ru": "Выберите видимые вкладки:",
     },
     "setup_finish": {
-        "en": "You're all set! Enjoy BotyaraClock!",
-        "ru": "Всё готово! Наслаждайтесь BotyaraClock!",
+        "en": "You're all set! Enjoy botyaraclock!",
+        "ru": "Всё готово! Наслаждайтесь botyaraclock!",
     },
     "next": {
         "en": "Next",

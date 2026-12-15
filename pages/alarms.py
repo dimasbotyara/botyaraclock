@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import QTimer, Qt, QTime
 
-from config import Config
+from config import APP_NAME, Config
 from i18n import tr
 
 try:
@@ -477,7 +477,7 @@ class AlarmsPage(QWidget):
                 plyer_notification.notify(
                     title=title,
                     message=message,
-                    app_name="BotyaraClock",
+                    app_name=APP_NAME,
                     timeout=30,
                 )
             except Exception:
