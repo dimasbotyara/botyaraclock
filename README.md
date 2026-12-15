@@ -224,9 +224,10 @@ git push origin v0.1.0
 ```
 
 The release workflow publishes Linux, Windows, and macOS standalone ZIP
-archives together with the Python wheel and source archive. CI also validates
-all declared runtime dependencies, compiles the sources, runs tests, and
-builds the Python distributions.
+archives together with the Python wheel and source archive. Application and
+archive names use the lowercase `botyaraclock` spelling consistently. CI also
+validates all declared runtime dependencies, compiles the sources, runs tests,
+and builds the Python distributions.
 
 ## 🤝 Contributing
 

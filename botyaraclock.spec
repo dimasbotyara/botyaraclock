@@ -29,7 +29,7 @@ executable = EXE(
     analysis.binaries,
     analysis.datas,
     [],
-    name="BotyaraClock",
+    name="botyaraclock",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

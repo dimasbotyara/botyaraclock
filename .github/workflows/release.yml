@@ -48,7 +48,7 @@ jobs:
           from pathlib import Path
           from shutil import make_archive
 
-          executable_name = "BotyaraClock.exe" if os.name == "nt" else "BotyaraClock"
+          executable_name = "botyaraclock.exe" if os.name == "nt" else "botyaraclock"
           executable = Path("dist") / executable_name
           if not executable.is_file():
               raise SystemExit(f"Missing PyInstaller output: {executable}")
@@ -56,7 +56,7 @@ jobs:
           release_dir = Path("release")
           release_dir.mkdir(exist_ok=True)
           archive_base = release_dir / (
-              f"BotyaraClock-{os.environ['RELEASE_TAG']}-"
+              f"botyaraclock-{os.environ['RELEASE_TAG']}-"
               f"{os.environ['RUNNER_PLATFORM'].lower()}"
           )
           make_archive(
@@ -147,7 +147,7 @@ jobs:
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release create "$RELEASE_TAG" \
               --verify-tag \
-              --title "BotyaraClock $RELEASE_TAG" \
+              --title "botyaraclock $RELEASE_TAG" \
               --generate-notes
           fi
 

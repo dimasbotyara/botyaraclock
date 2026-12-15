@@ -4,7 +4,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtGui import QFontDatabase, QAction
 
-from config import Config
+from config import APP_NAME, Config
 from paths import resource_path
 from themes import build_stylesheet
 from i18n import tr
@@ -78,7 +78,7 @@ class BotyaraClock(QMainWindow):
     def _setup_tray(self):
         if QSystemTrayIcon.isSystemTrayAvailable():
             self._tray_icon = QSystemTrayIcon(self)
-            self._tray_icon.setToolTip("BotyaraClock")
+            self._tray_icon.setToolTip(APP_NAME)
 
             tray_menu = QMenu()
 

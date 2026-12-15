@@ -69,7 +69,7 @@ DEFAULT_CONFIG = {
 
 
 def get_config_dir() -> Path:
-    """Return BotyaraClock's OS-specific per-user configuration directory."""
+    """Return botyaraclock's OS-specific per-user configuration directory."""
 
     return Path(user_config_path(APP_NAME))
 

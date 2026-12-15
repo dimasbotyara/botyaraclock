@@ -1,1 +1,1 @@
-"""Bundled BotyaraClock resources."""
+"""Bundled botyaraclock resources."""
