@@ -1,11 +1,11 @@
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QWidget, QStackedWidget, QRadioButton, QButtonGroup,
-    QCheckBox, QFrame, QSizePolicy, QScrollArea
+    QCheckBox, QFrame, QScrollArea
 )
 from PyQt6.QtCore import Qt
 
-from config import Config, DEFAULT_CONFIG
+from config import Config, DEFAULT_CONFIG, PAGE_ORDER
 from themes import THEMES, build_stylesheet
 from i18n import tr
 
@@ -18,6 +18,8 @@ class SetupWizard(QDialog):
         self._selected_theme = "dark"
         self._selected_format = "24h"
         self._selected_pages = list(DEFAULT_CONFIG["visible_pages"])
+        self._page_titles: dict[str, QLabel] = {}
+        self._theme_name_labels: list[tuple[str, QLabel]] = []
 
         self.setWindowTitle("botyaraclock setup")
         self.setMinimumSize(600, 500)
@@ -80,6 +82,9 @@ class SetupWizard(QDialog):
         title.setObjectName("Title")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(title)
+        # Remember the label so its text can be retranslated when the
+        # user switches language mid-wizard.
+        self._page_titles[title_key] = title
 
         return page, layout
 
@@ -90,6 +95,7 @@ class SetupWizard(QDialog):
         subtitle.setObjectName("Subtitle")
         subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(subtitle)
+        self._lang_subtitle = subtitle
 
         layout.addSpacing(16)
 
@@ -148,6 +154,7 @@ class SetupWizard(QDialog):
             name_lang_key = "display_name_ru" if self._selected_lang == "ru" else "display_name_en"
             name_label = QLabel(theme_data.get(name_lang_key, theme_key))
             name_label.setStyleSheet(f"color: {theme_data['text_primary']}; font-size: 14px; font-weight: bold;")
+            self._theme_name_labels.append((theme_key, name_label))
 
             accent_preview = QFrame()
             accent_preview.setFixedSize(24, 24)
@@ -213,10 +220,7 @@ class SetupWizard(QDialog):
 
         self._page_checkboxes = {}
 
-        page_keys = [
-            "clock", "binary_clock", "stopwatch", "timer",
-            "pomodoro", "alarms", "world_clock", "info",
-        ]
+        page_keys = [pk for pk in PAGE_ORDER if pk != "settings"]
 
         for pk in page_keys:
             cb = QCheckBox(str(tr(pk, self._selected_lang)))
@@ -289,6 +293,16 @@ class SetupWizard(QDialog):
         self.theme_title.setText(str(tr("setup_theme", lang)))
         self.finish_text.setText(str(tr("setup_finish", lang)))
 
+        # Page titles created by _make_page plus the language subtitle
+        # previously stayed in English after a mid-wizard language switch.
+        for title_key, title_label in self._page_titles.items():
+            title_label.setText(str(tr(title_key, lang)))
+        self._lang_subtitle.setText(str(tr("setup_language", lang)))
+
+        name_key = "display_name_ru" if lang == "ru" else "display_name_en"
+        for theme_key, name_label in self._theme_name_labels:
+            name_label.setText(THEMES[theme_key].get(name_key, theme_key))
+
     def _update_nav(self):
         idx = self.stack.currentIndex()
         total = self.stack.count()
@@ -327,7 +341,16 @@ class SetupWizard(QDialog):
         self.config.language = self._selected_lang
         self.config.theme = self._selected_theme
         self.config.time_format = self._selected_format
-        self.config.visible_pages = self._selected_pages
+
+        # Store pages in canonical order (toggle order depended on the
+        # sequence of clicks) and never allow an empty sidebar.
+        ordered_pages = [
+            pk
+            for pk in PAGE_ORDER
+            if pk != "settings" and pk in self._selected_pages
+        ]
+        self.config.visible_pages = ordered_pages if ordered_pages else ["clock"]
+
         self.config.first_run = False
         self.config.save()
         self.accept()

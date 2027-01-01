@@ -4,13 +4,14 @@ from datetime import datetime, timezone, timedelta
 import calendar
 
 from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame,
+    QWidget, QVBoxLayout, QLabel, QFrame,
     QScrollArea, QGridLayout, QSizePolicy
 )
-from PyQt6.QtCore import QTimer, Qt
+from PyQt6.QtCore import Qt
 
 from config import Config
 from i18n import tr
+from time_utils import format_utc_offset, start_second_aligned_timer, total_iso_weeks
 
 
 class InfoCard(QFrame):
@@ -51,9 +52,7 @@ class InfoPage(QWidget):
 
         self._setup_ui()
 
-        self._timer = QTimer(self)
-        self._timer.timeout.connect(self._update_info)
-        self._timer.start(1000)
+        self._timer = start_second_aligned_timer(self, self._update_info)
         self._update_info()
 
     def _setup_ui(self):
@@ -62,7 +61,7 @@ class InfoPage(QWidget):
         main_layout.setSpacing(12)
 
         # Title
-        self.title_label = QLabel(tr("info", self.config.language))
+        self.title_label = QLabel(tr("info_title", self.config.language))
         self.title_label.setObjectName("Title")
         main_layout.addWidget(self.title_label)
 
@@ -171,11 +170,11 @@ class InfoPage(QWidget):
             f"{day_of_year} / {total_days}"
         )
 
-        # Week of year
+        # Week of year (ISO years have 52 or 53 weeks)
         week_num = now.isocalendar()[1]
         self._set_card(
             "week_of_year", tr("week_of_year", lang),
-            f"{week_num} / 52"
+            f"{week_num} / {total_iso_weeks(now.year)}"
         )
 
         # Quarter
@@ -206,8 +205,8 @@ class InfoPage(QWidget):
         unix_ts = int(time_module.time())
         self._set_card("unix_timestamp", tr("unix_timestamp", lang), str(unix_ts))
 
-        # Julian date
-        julian = self._calculate_julian_date(now)
+        # Julian date (must be based on UTC, not local wall time)
+        julian = self._calculate_julian_date(utc_now)
         self._set_card(
             "julian_date", tr("julian_date", lang),
             f"{julian:.5f}"
@@ -217,19 +216,8 @@ class InfoPage(QWidget):
         iso_str = now.isoformat()
         self._set_card("iso_format", tr("iso_format", lang), iso_str)
 
-        # UTC offset
-        utc_offset = now.astimezone().utcoffset()
-        if utc_offset is not None:
-            total_secs = int(utc_offset.total_seconds())
-            offset_h = total_secs // 3600
-            offset_m = abs(total_secs % 3600) // 60
-            sign = "+" if total_secs >= 0 else "-"
-            if offset_m:
-                offset_str = f"UTC{sign}{abs(offset_h)}:{offset_m:02d}"
-            else:
-                offset_str = f"UTC{sign}{abs(offset_h)}"
-        else:
-            offset_str = "N/A"
+        # UTC offset (helper handles negative fractional offsets correctly)
+        offset_str = format_utc_offset(now.astimezone().utcoffset()) or "N/A"
 
         self._set_card("utc_offset", tr("utc_offset", lang), offset_str)
 
@@ -242,8 +230,8 @@ class InfoPage(QWidget):
         swatch = self._calculate_swatch_time(utc_now)
         self._set_card("internet_time", tr("internet_time", lang), f"@{swatch:.2f}")
 
-        # Moon phase
-        moon_phase, moon_name_key = self._calculate_moon_phase(now)
+        # Moon phase (reference new moon is in UTC)
+        moon_phase, moon_name_key = self._calculate_moon_phase(utc_now)
         moon_emoji = self._moon_emoji(moon_phase)
         moon_name = str(tr(moon_name_key, lang))
         self._set_card(
@@ -262,7 +250,20 @@ class InfoPage(QWidget):
             self._cards[key].set_value(value)
 
     @staticmethod
+    def _as_utc_naive(dt: datetime) -> datetime:
+        """Return ``dt`` as a naive UTC datetime.
+
+        Aware datetimes are converted to UTC; naive datetimes are assumed
+        to already be UTC (the reference values below are defined in UTC).
+        """
+
+        if dt.tzinfo is not None:
+            return dt.astimezone(timezone.utc).replace(tzinfo=None)
+        return dt
+
+    @staticmethod
     def _calculate_julian_date(dt: datetime) -> float:
+        dt = InfoPage._as_utc_naive(dt)
         a = (14 - dt.month) // 12
         y = dt.year + 4800 - a
         m = dt.month + 12 * a - 3
@@ -277,7 +278,13 @@ class InfoPage(QWidget):
             - 32045
         )
 
-        jd = jdn + (dt.hour - 12) / 24.0 + dt.minute / 1440.0 + dt.second / 86400.0
+        jd = (
+            jdn
+            + (dt.hour - 12) / 24.0
+            + dt.minute / 1440.0
+            + dt.second / 86400.0
+            + dt.microsecond / 86400_000_000.0
+        )
         return jd
 
     @staticmethod
@@ -298,7 +305,8 @@ class InfoPage(QWidget):
         known_new_moon = datetime(2000, 1, 6, 18, 14, 0)
         synodic_month = 29.53058867
 
-        diff = (dt - known_new_moon).total_seconds() / 86400.0
+        utc_dt = InfoPage._as_utc_naive(dt)
+        diff = (utc_dt - known_new_moon).total_seconds() / 86400.0
         phase = (diff % synodic_month) / synodic_month
 
         if phase < 0.0625:
@@ -375,7 +383,7 @@ class InfoPage(QWidget):
 
     def on_language_changed(self):
         lang = self.config.language
-        self.title_label.setText(str(tr("info", lang)))
+        self.title_label.setText(str(tr("info_title", lang)))
         self._update_info()
 
     def on_theme_changed(self):

@@ -1,10 +1,13 @@
 import math
+from datetime import datetime
+
 from PyQt6.QtWidgets import QWidget
-from PyQt6.QtCore import Qt, QTimer, QPointF, QRectF
-from PyQt6.QtGui import QPainter, QPen, QColor, QFont, QBrush
+from PyQt6.QtCore import Qt, QPointF, QRectF
+from PyQt6.QtGui import QPainter, QPen, QColor, QFont, QBrush, QPolygonF
 
 from config import Config
 from themes import get_theme
+from time_utils import start_second_aligned_timer
 
 
 class AnalogClock(QWidget):
@@ -13,13 +16,9 @@ class AnalogClock(QWidget):
         self.config = Config()
         self.setMinimumSize(200, 200)
 
-        self._timer = QTimer(self)
-        self._timer.timeout.connect(self.update)
-        self._timer.start(1000)
+        self._timer = start_second_aligned_timer(self, self.update)
 
     def paintEvent(self, event):
-        from datetime import datetime
-
         now = datetime.now()
         h = now.hour % 12
         m = now.minute
@@ -97,7 +96,6 @@ class AnalogClock(QWidget):
             QPointF(4, -65),
             QPointF(4, 10),
         ]
-        from PyQt6.QtGui import QPolygonF
         painter.drawPolygon(QPolygonF(hour_hand))
         painter.restore()
 

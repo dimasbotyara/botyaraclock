@@ -3,7 +3,7 @@
 A modern, feature-rich clock application built with Python and PyQt6.
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Python](https://img.shields.io/badge/python-3.9+-blue.svg)
+![Python](https://img.shields.io/badge/python-3.10+-blue.svg)
 ![PyQt6](https://img.shields.io/badge/PyQt6-6.5+-green.svg)
 
 ## ✨ Features
@@ -30,7 +30,7 @@ A modern, feature-rich clock application built with Python and PyQt6.
 
 ### Requirements
 
-- **Python 3.9+**
+- **Python 3.10+**
 - **PyQt6 6.5+**
 - **pytz** (timezone data)
 - **plyer** (for notifications)
@@ -178,7 +178,7 @@ The application never writes configuration files to the project or executable di
 - Audio + desktop notification alerts
 
 ### World Clock
-- Add/remove cities from 40+ predefined locations
+- Add/remove cities from 40 predefined locations
 - Real-time updates for all timezones
 - UTC offset display
 - Search functionality

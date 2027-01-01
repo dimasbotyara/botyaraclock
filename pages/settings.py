@@ -5,9 +5,17 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import Qt
 
-from config import Config, DEFAULT_CONFIG
+from config import Config, PAGE_ORDER
 from themes import THEMES
 from i18n import tr
+
+
+try:
+    from importlib.metadata import version as _package_version
+
+    APP_VERSION = _package_version("botyaraclock")
+except Exception:  # Running from a source checkout without installation
+    APP_VERSION = "0.1.0"
 
 
 class SettingsPage(QWidget):
@@ -144,10 +152,7 @@ class SettingsPage(QWidget):
         pages_layout = QGridLayout()
         pages_layout.setSpacing(8)
 
-        page_keys = [
-            "clock", "binary_clock", "stopwatch", "timer",
-            "pomodoro", "alarms", "world_clock", "info",
-        ]
+        page_keys = [pk for pk in PAGE_ORDER if pk != "settings"]
 
         row = 0
         col = 0
@@ -196,13 +201,13 @@ class SettingsPage(QWidget):
         self.about_label.setWordWrap(True)
         about_layout.addWidget(self.about_label)
 
-        version_label = QLabel("v1.0.0")
+        version_label = QLabel(f"v{APP_VERSION}")
         version_label.setObjectName("CardTitle")
         about_layout.addWidget(version_label)
 
         github_label = QLabel(
-            '<a href="https://github.com" style="color: #3d5afe;">'
-            'GitHub Repository</a>'
+            '<a href="https://github.com/dimasbotyara/botyaraclock" '
+            'style="color: #3d5afe;">GitHub Repository</a>'
         )
         github_label.setOpenExternalLinks(True)
         about_layout.addWidget(github_label)
@@ -317,7 +322,7 @@ class SettingsPage(QWidget):
         self.config.theme = new_theme
         self.config.time_format = new_format
         self.config.minimize_to_tray = new_tray
-        self.config.set("remember_window_size", new_remember)
+        self.config.remember_window_size = new_remember
         self.config.visible_pages = new_pages
         self.config.save()
 

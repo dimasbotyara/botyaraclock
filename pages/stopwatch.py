@@ -1,6 +1,6 @@
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QListWidget, QListWidgetItem, QSizePolicy, QFrame
+    QListWidget, QListWidgetItem, QSizePolicy
 )
 from PyQt6.QtCore import QTimer, Qt, QElapsedTimer
 
@@ -76,7 +76,7 @@ class StopwatchPage(QWidget):
         main_layout.addSpacing(16)
 
         # Laps section
-        self.laps_header = QLabel(f"{tr('lap', self.config.language)}s")
+        self.laps_header = QLabel(str(tr("laps", self.config.language)))
         self.laps_header.setObjectName("SectionHeader")
         self.laps_header.setVisible(False)
         main_layout.addWidget(self.laps_header)
@@ -159,7 +159,7 @@ class StopwatchPage(QWidget):
     def on_language_changed(self):
         lang = self.config.language
         self.title_label.setText(str(tr("stopwatch", lang)))
-        self.laps_header.setText(f"{tr('lap', lang)}s")
+        self.laps_header.setText(str(tr("laps", lang)))
 
         if self._running:
             self.start_btn.setText(str(tr("pause", lang)))

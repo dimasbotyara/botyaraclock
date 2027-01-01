@@ -77,7 +77,7 @@ class CircularProgress(QWidget):
 
         # Progress arc
         if self._max_value > 0:
-            progress = self._value / self._max_value
+            progress = max(0.0, min(1.0, self._value / self._max_value))
         else:
             progress = 0.0
 
