@@ -1,15 +1,16 @@
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QFrame, QScrollArea, QSizePolicy, QTimeEdit, QLineEdit,
-    QComboBox, QCheckBox, QDialog, QDialogButtonBox, QGridLayout
+    QFrame, QScrollArea, QTimeEdit, QLineEdit,
+    QComboBox, QCheckBox, QDialog, QDialogButtonBox, QMessageBox
 )
 from PyQt6.QtCore import QTimer, Qt, QTime
 
 from config import APP_NAME, Config
 from i18n import tr
+from time_utils import parse_hhmm, start_second_aligned_timer
 
 try:
     from plyer import notification as plyer_notification
@@ -113,9 +114,8 @@ class AlarmDialog(QDialog):
         self.days_container.setVisible(mode == "custom")
 
     def _load_alarm(self, data: dict):
-        time_parts = data.get("time", "08:00").split(":")
-        h = int(time_parts[0])
-        m = int(time_parts[1]) if len(time_parts) > 1 else 0
+        parsed = parse_hhmm(data.get("time"))
+        h, m = parsed if parsed is not None else (8, 0)
         self.time_edit.setTime(QTime(h, m))
 
         self.label_input.setText(data.get("label", ""))
@@ -129,6 +129,24 @@ class AlarmDialog(QDialog):
         custom_days = data.get("custom_days", [])
         for dk, cb in self.day_checkboxes.items():
             cb.setChecked(dk in custom_days)
+
+    def accept(self):
+        # A "custom" alarm without any selected day would never fire;
+        # refuse to save it instead of silently creating a dead alarm.
+        if self.repeat_combo.currentData() == "custom" and not any(
+            cb.isChecked() for cb in self.day_checkboxes.values()
+        ):
+            lang = self.config.language
+            from themes import build_stylesheet
+
+            message = QMessageBox(self)
+            message.setWindowTitle(str(tr("add_alarm", lang)))
+            message.setText(str(tr("select_at_least_one_day", lang)))
+            message.setIcon(QMessageBox.Icon.Warning)
+            message.setStyleSheet(build_stylesheet(self.config.theme))
+            message.exec()
+            return
+        super().accept()
 
     def get_alarm_data(self) -> dict:
         time = self.time_edit.time()
@@ -174,17 +192,16 @@ class AlarmCard(QFrame):
 
         time_str = self.alarm_data.get("time", "08:00")
         fmt = self.config.time_format
-        if fmt == "12h":
-            parts = time_str.split(":")
-            h = int(parts[0])
-            m = int(parts[1])
+        parsed = parse_hhmm(time_str)
+        if fmt == "12h" and parsed is not None:
+            h, m = parsed
             ampm = "AM" if h < 12 else "PM"
             display_h = h % 12
             if display_h == 0:
                 display_h = 12
             time_display = f"{display_h}:{m:02d} {ampm}"
         else:
-            time_display = time_str
+            time_display = time_str if isinstance(time_str, str) else str(time_str)
 
         time_label = QLabel(time_display)
         time_label.setStyleSheet("font-size: 28px; font-weight: bold;")
@@ -230,9 +247,7 @@ class AlarmsPage(QWidget):
         self._alarm_cards: list[AlarmCard] = []
         self._ringing_alarm_id = None
 
-        self._check_timer = QTimer(self)
-        self._check_timer.timeout.connect(self._check_alarms)
-        self._check_timer.start(1000)
+        self._check_timer = start_second_aligned_timer(self, self._check_alarms)
 
         self._ring_timer = QTimer(self)
         self._ring_timer.timeout.connect(self._ring_tick)
@@ -332,11 +347,12 @@ class AlarmsPage(QWidget):
 
     def _create_alarm_card(self, alarm_data: dict):
         card = AlarmCard(alarm_data, self.config)
+        alarm_id = alarm_data.get("id", "")
         card.toggle_cb.toggled.connect(
-            lambda checked, aid=alarm_data["id"]: self._toggle_alarm(aid, checked)
+            lambda checked, aid=alarm_id: self._toggle_alarm(aid, checked)
         )
         card.delete_btn.clicked.connect(
-            lambda checked, aid=alarm_data["id"]: self._delete_alarm(aid)
+            lambda checked, aid=alarm_id: self._delete_alarm(aid)
         )
         self._alarm_cards.append(card)
         self.scroll_layout.insertWidget(
@@ -360,7 +376,7 @@ class AlarmsPage(QWidget):
     def _toggle_alarm(self, alarm_id: str, enabled: bool):
         alarms = self.config.alarms
         for alarm in alarms:
-            if alarm["id"] == alarm_id:
+            if alarm.get("id") == alarm_id:
                 alarm["enabled"] = enabled
                 break
         self.config.alarms = alarms
@@ -368,7 +384,7 @@ class AlarmsPage(QWidget):
 
     def _delete_alarm(self, alarm_id: str):
         alarms = self.config.alarms
-        alarms = [a for a in alarms if a["id"] != alarm_id]
+        alarms = [a for a in alarms if a.get("id") != alarm_id]
         self.config.alarms = alarms
         self.config.save()
         self._load_alarms()
@@ -384,8 +400,10 @@ class AlarmsPage(QWidget):
         }
         current_day = day_map[now.weekday()]
 
-        for alarm in self.config.alarms:
-            if not alarm.get("enabled", True):
+        # Iterate over a copy: triggering a one-time alarm rebuilds the
+        # cards (and reloads labels) while we are looping.
+        for alarm in list(self.config.alarms):
+            if not isinstance(alarm, dict) or not alarm.get("enabled", True):
                 continue
 
             if alarm.get("time") != current_time_str:

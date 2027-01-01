@@ -1,6 +1,6 @@
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QFrame, QSizePolicy
+    QFrame
 )
 from PyQt6.QtCore import QTimer, Qt
 
@@ -22,9 +22,10 @@ class PomodoroState:
 
 
 class PomodoroPage(QWidget):
-    def __init__(self, parent=None):
+    def __init__(self, main_window=None, parent=None):
         super().__init__(parent)
         self.config = Config()
+        self._main_window = main_window
 
         self._state = PomodoroState.IDLE
         self._running = False
@@ -165,6 +166,19 @@ class PomodoroPage(QWidget):
             "value_label": value_label,
         }
 
+    def _sessions_before_long(self) -> int:
+        """Sessions per long break, guarded against a corrupted 0/negative."""
+
+        try:
+            value = int(self.config.pomodoro_sessions_before_long)
+        except (TypeError, ValueError):
+            return 1
+        return max(1, value)
+
+    def _set_main_window_active(self, active: bool):
+        if self._main_window is not None:
+            self._main_window.set_has_active_timer(active, "pomodoro")
+
     def _rebuild_session_dots(self):
         # Clear existing dots
         for dot in self._session_dots:
@@ -172,12 +186,19 @@ class PomodoroPage(QWidget):
             dot.deleteLater()
         self._session_dots.clear()
 
-        total_before_long = self.config.pomodoro_sessions_before_long
+        total_before_long = self._sessions_before_long()
+
+        # During the long break all dots are filled (completed % total
+        # would otherwise misleadingly drop back to zero).
+        if self._state == PomodoroState.LONG_BREAK:
+            filled = total_before_long
+        else:
+            filled = self._sessions_completed % total_before_long
 
         for i in range(total_before_long):
             dot = QFrame()
             dot.setFixedSize(16, 16)
-            if i < self._sessions_completed % total_before_long:
+            if i < filled:
                 dot.setStyleSheet(
                     f"background-color: {self._get_accent_color()}; "
                     f"border-radius: 8px;"
@@ -254,12 +275,18 @@ class PomodoroPage(QWidget):
             self._running = True
             self.start_btn.setText(str(tr("pause", lang)))
             self._timer.start(1000)
+            self._set_main_window_active(True)
         else:
             self._running = False
             self.start_btn.setText(str(tr("resume", lang)))
             self._timer.stop()
+            self._set_main_window_active(False)
 
     def _skip_phase(self):
+        if self._state == PomodoroState.IDLE:
+            # Nothing is running yet -- skipping must not count a phantom
+            # completed session or jump into a break.
+            return
         self._timer.stop()
         self._running = False
         self._phase_completed()
@@ -268,6 +295,7 @@ class PomodoroPage(QWidget):
         lang = self.config.language
         self._timer.stop()
         self._running = False
+        self._set_main_window_active(False)
         self._state = PomodoroState.IDLE
         self._sessions_completed = 0
         self._current_session = 1
@@ -283,14 +311,15 @@ class PomodoroPage(QWidget):
         if self._time_left > 0:
             self._time_left -= 1
             self._update_time_display()
-        else:
+
+        if self._time_left <= 0:
             self._timer.stop()
             self._running = False
-            self._phase_completed()
+            self._phase_completed(auto_start=True)
 
-    def _phase_completed(self):
+    def _phase_completed(self, auto_start: bool = False):
         lang = self.config.language
-        total_before_long = self.config.pomodoro_sessions_before_long
+        total_before_long = self._sessions_before_long()
 
         if self._state == PomodoroState.WORK or self._state == PomodoroState.IDLE:
             self._sessions_completed += 1
@@ -309,9 +338,20 @@ class PomodoroPage(QWidget):
             self._total_time = self.config.pomodoro_work * 60
             self._time_left = self._total_time
 
-        self.start_btn.setText(str(tr("start", lang)))
         self._update_state_display()
         self._send_notification()
+
+        if auto_start:
+            # Automatic phase transition (as documented): a naturally
+            # finished phase immediately starts the next one.  Manual
+            # skip/reset leave the next phase paused for the user.
+            self._running = True
+            self.start_btn.setText(str(tr("pause", lang)))
+            self._timer.start(1000)
+            self._set_main_window_active(True)
+        else:
+            self.start_btn.setText(str(tr("start", lang)))
+            self._set_main_window_active(False)
 
     def _send_notification(self):
         lang = self.config.language
@@ -364,6 +404,13 @@ class PomodoroPage(QWidget):
 
         if self._running:
             self.start_btn.setText(str(tr("pause", lang)))
+        elif (
+            self._state != PomodoroState.IDLE
+            and self._total_time > 0
+            and self._time_left < self._total_time
+        ):
+            # Paused mid-phase: offer resume, not a fresh start.
+            self.start_btn.setText(str(tr("resume", lang)))
         else:
             self.start_btn.setText(str(tr("start", lang)))
 

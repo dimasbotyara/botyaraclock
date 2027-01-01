@@ -17,9 +17,15 @@ class BotyaraClock(QMainWindow):
         self.config = Config()
         self._pages: dict[str, QWidget] = {}
         self._nerd_font_family = ""
-        self._has_active_timer = False
+        # Active countdown sources ("timer", "pomodoro", ...).  A single
+        # bool was overwritten by whichever page reported last, so e.g.
+        # finishing the timer cleared the flag while Pomodoro still ran.
+        self._active_timer_sources: set[str] = set()
         self._has_active_alarm = False
+        self._quitting = False
         self._tray_icon = None
+        self._tray_show_action = None
+        self._tray_quit_action = None
 
         self._load_fonts()
         self._setup_window()
@@ -27,13 +33,16 @@ class BotyaraClock(QMainWindow):
         self._setup_tray()
         self._load_pages()
 
-        first_visible = self.config.visible_pages
-        if first_visible:
-            self.sidebar.set_current_page(first_visible[0])
-            self._switch_page(first_visible[0])
-        else:
-            self.sidebar.set_current_page("clock")
-            self._switch_page("clock")
+        first_visible = next(
+            (
+                page_key
+                for page_key in self.config.visible_pages
+                if page_key in self._pages
+            ),
+            "clock",
+        )
+        self.sidebar.set_current_page(first_visible)
+        self._switch_page(first_visible)
 
     def _load_fonts(self):
         fonts_dir = resource_path("fonts")
@@ -87,15 +96,31 @@ class BotyaraClock(QMainWindow):
             show_action = QAction(str(tr("app_title", lang)), self)
             show_action.triggered.connect(self._show_from_tray)
             tray_menu.addAction(show_action)
+            self._tray_show_action = show_action
 
             tray_menu.addSeparator()
 
-            quit_action = QAction("Quit" if lang == "en" else "Выход", self)
-            quit_action.triggered.connect(QApplication.quit)
+            quit_action = QAction(str(tr("quit", lang)), self)
+            quit_action.triggered.connect(self._quit_app)
             tray_menu.addAction(quit_action)
+            self._tray_quit_action = quit_action
 
             self._tray_icon.setContextMenu(tray_menu)
             self._tray_icon.activated.connect(self._on_tray_activated)
+
+    def _update_tray_texts(self, lang: str):
+        if self._tray_show_action is not None:
+            self._tray_show_action.setText(str(tr("app_title", lang)))
+        if self._tray_quit_action is not None:
+            self._tray_quit_action.setText(str(tr("quit", lang)))
+
+    def _quit_app(self):
+        # Set the flag before quitting so closeEvent does not mistake a
+        # deliberate quit for "minimize to tray" and hide the window.
+        self._quitting = True
+        if self._tray_icon is not None:
+            self._tray_icon.hide()
+        QApplication.quit()
 
     def _load_pages(self):
         from pages.clock import ClockPage
@@ -127,6 +152,8 @@ class BotyaraClock(QMainWindow):
                     page_widget = cls(main_window=self)
                 elif page_key == "timer":
                     page_widget = cls(main_window=self)
+                elif page_key == "pomodoro":
+                    page_widget = cls(main_window=self)
                 elif page_key == "alarms":
                     page_widget = cls(main_window=self)
                 else:
@@ -147,8 +174,15 @@ class BotyaraClock(QMainWindow):
         if reason == QSystemTrayIcon.ActivationReason.Trigger:
             self._show_from_tray()
 
-    def set_has_active_timer(self, active: bool):
-        self._has_active_timer = active
+    @property
+    def _has_active_timer(self) -> bool:
+        return bool(self._active_timer_sources)
+
+    def set_has_active_timer(self, active: bool, source: str = "timer"):
+        if active:
+            self._active_timer_sources.add(source)
+        else:
+            self._active_timer_sources.discard(source)
 
     def set_has_active_alarm(self, active: bool):
         self._has_active_alarm = active
@@ -166,6 +200,7 @@ class BotyaraClock(QMainWindow):
         self.config.language = lang
         self.config.save()
         self.setWindowTitle(str(tr("app_title", lang)))
+        self._update_tray_texts(lang)
         self.sidebar.rebuild()
 
         for page_key, page_widget in self._pages.items():
@@ -173,9 +208,10 @@ class BotyaraClock(QMainWindow):
                 page_widget.on_language_changed()
 
     def apply_settings(self):
+        # apply_language already rebuilds the sidebar; rebuilding again
+        # here was redundant work (and double button churn).
         self.apply_theme(self.config.theme)
         self.apply_language(self.config.language)
-        self.sidebar.rebuild()
 
         current_page = None
         for key, widget in self._pages.items():
@@ -187,6 +223,12 @@ class BotyaraClock(QMainWindow):
             self.sidebar.set_current_page(current_page)
 
     def closeEvent(self, event):
+        if self._quitting:
+            if self._tray_icon is not None:
+                self._tray_icon.hide()
+            event.accept()
+            return
+
         if self.config.remember_window_size:
             self.config.window_width = self.width()
             self.config.window_height = self.height()

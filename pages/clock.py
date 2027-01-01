@@ -1,11 +1,12 @@
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QSizePolicy
 )
-from PyQt6.QtCore import QTimer, Qt
+from PyQt6.QtCore import Qt
 from datetime import datetime
 
 from config import Config
 from i18n import tr
+from time_utils import start_second_aligned_timer
 from widgets.analog_clock import AnalogClock
 
 
@@ -15,9 +16,7 @@ class ClockPage(QWidget):
         self.config = Config()
         self._setup_ui()
 
-        self._timer = QTimer(self)
-        self._timer.timeout.connect(self._update_time)
-        self._timer.start(1000)
+        self._timer = start_second_aligned_timer(self, self._update_time)
         self._update_time()
 
     def _setup_ui(self):

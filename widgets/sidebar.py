@@ -3,7 +3,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import pyqtSignal, Qt
 
-from config import Config
+from config import Config, PAGE_ORDER
 from i18n import tr
 
 
@@ -19,17 +19,9 @@ PAGE_ICONS = {
     "settings": "\uf013",
 }
 
-PAGE_ORDER = [
-    "clock",
-    "binary_clock",
-    "stopwatch",
-    "timer",
-    "pomodoro",
-    "alarms",
-    "world_clock",
-    "info",
-    "settings",
-]
+# PAGE_ORDER is defined in config.py and re-exported here for backwards
+# compatibility with ``from widgets.sidebar import PAGE_ORDER``.
+__all__ = ["Sidebar", "PAGE_ORDER", "PAGE_ICONS"]
 
 
 class Sidebar(QWidget):
@@ -52,10 +44,31 @@ class Sidebar(QWidget):
         self.main_layout.setContentsMargins(0, 8, 0, 0)
         self.main_layout.setSpacing(2)
 
-        lang = self.config.language
+        self.collapse_btn = QPushButton()
+        self.collapse_btn.setObjectName("CollapseBtn")
+        self.collapse_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.collapse_btn.clicked.connect(self.toggle_collapsed)
+
+        self._build_buttons()
+        self.main_layout.addWidget(self.collapse_btn)
+
+    def _build_buttons(self):
+        """Create page buttons (and the spacer pinning Settings down)."""
+
         visible = self.config.visible_pages
 
         for page_key in PAGE_ORDER:
+            if page_key == "settings":
+                # Spacer before Settings so it (and the collapse button)
+                # stay at the bottom even when the "info" page is hidden.
+                self.main_layout.addItem(
+                    QSpacerItem(
+                        0, 0,
+                        QSizePolicy.Policy.Minimum,
+                        QSizePolicy.Policy.Expanding,
+                    )
+                )
+
             if page_key != "settings" and page_key not in visible:
                 continue
 
@@ -63,23 +76,12 @@ class Sidebar(QWidget):
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setCheckable(False)
             btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-            btn.clicked.connect(lambda checked, key=page_key: self._on_button_clicked(key))
+            btn.clicked.connect(
+                lambda checked, key=page_key: self._on_button_clicked(key)
+            )
 
             self._buttons[page_key] = btn
             self.main_layout.addWidget(btn)
-
-            if page_key == "info":
-                self.main_layout.addItem(
-                    QSpacerItem(0, 0, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
-                )
-
-        self.collapse_btn = QPushButton()
-        self.collapse_btn.setObjectName("CollapseBtn")
-        self.collapse_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.collapse_btn.clicked.connect(self.toggle_collapsed)
-        self.main_layout.addWidget(self.collapse_btn)
-
-        self._update_button_texts()
 
     def _update_button_texts(self):
         lang = self.config.language
@@ -104,13 +106,14 @@ class Sidebar(QWidget):
 
         if self._collapsed:
             self.collapse_btn.setText("\uf101")
+            self.collapse_btn.setToolTip(str(tr("expand", lang)))
             self.collapse_btn.setStyleSheet(
                 f"font-family: '{self.nerd_font_family}', 'Font Awesome 6 Free', monospace; "
                 f"font-size: 16px; text-align: center;"
             )
         else:
-            self.collapse_btn.setText(f"  \uf100   {tr('collapse', lang) if 'collapse' in {} else ''}")
-            self.collapse_btn.setText(f"  \uf100")
+            self.collapse_btn.setText(f"  \uf100   {tr('collapse', lang)}")
+            self.collapse_btn.setToolTip("")
             self.collapse_btn.setStyleSheet(
                 f"font-family: '{self.nerd_font_family}', 'Font Awesome 6 Free', monospace; "
                 f"font-size: 16px; text-align: left; padding: 8px 16px;"
@@ -147,41 +150,20 @@ class Sidebar(QWidget):
         self._highlight_current()
 
     def rebuild(self):
-        for btn in self._buttons.values():
-            self.main_layout.removeWidget(btn)
-            btn.deleteLater()
-        self._buttons.clear()
+        """Recreate page buttons from current config (language/visibility)."""
 
-        while self.main_layout.count() > 1:
+        while self.main_layout.count():
             item = self.main_layout.takeAt(0)
-            if item.widget() and item.widget() is not self.collapse_btn:
-                item.widget().deleteLater()
-            elif item.spacerItem():
-                self.main_layout.removeItem(item)
-
-        self.main_layout.removeWidget(self.collapse_btn)
-
-        lang = self.config.language
-        visible = self.config.visible_pages
-
-        for page_key in PAGE_ORDER:
-            if page_key != "settings" and page_key not in visible:
+            widget = item.widget() if item is not None else None
+            if widget is self.collapse_btn:
+                # Keep the collapse button; it is re-added below.
                 continue
+            if widget is not None:
+                widget.deleteLater()
+            # Spacer items own no widget and are dropped with the item.
 
-            btn = QPushButton()
-            btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn.setCheckable(False)
-            btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-            btn.clicked.connect(lambda checked, key=page_key: self._on_button_clicked(key))
-
-            self._buttons[page_key] = btn
-            self.main_layout.addWidget(btn)
-
-            if page_key == "info":
-                self.main_layout.addItem(
-                    QSpacerItem(0, 0, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
-                )
-
+        self._buttons.clear()
+        self._build_buttons()
         self.main_layout.addWidget(self.collapse_btn)
         self.apply_collapsed_state()
 

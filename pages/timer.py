@@ -1,11 +1,13 @@
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QLineEdit, QSizePolicy, QFrame, QGridLayout
+    QLineEdit
 )
 from PyQt6.QtCore import QTimer, Qt
+from PyQt6.QtGui import QIntValidator
 
 from config import APP_NAME, Config
 from i18n import tr
+from time_utils import duration_seconds, format_hms
 from widgets.circular_progress import CircularProgress
 
 try:
@@ -69,6 +71,7 @@ class TimerPage(QWidget):
         self.h_input.setFixedWidth(70)
         self.h_input.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.h_input.setMaxLength(2)
+        self.h_input.setValidator(QIntValidator(0, 99, self))
 
         sep1 = QLabel(":")
         sep1.setObjectName("MediumDisplay")
@@ -78,6 +81,7 @@ class TimerPage(QWidget):
         self.m_input.setFixedWidth(70)
         self.m_input.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.m_input.setMaxLength(2)
+        self.m_input.setValidator(QIntValidator(0, 59, self))
 
         sep2 = QLabel(":")
         sep2.setObjectName("MediumDisplay")
@@ -87,6 +91,7 @@ class TimerPage(QWidget):
         self.s_input.setFixedWidth(70)
         self.s_input.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.s_input.setMaxLength(2)
+        self.s_input.setValidator(QIntValidator(0, 59, self))
 
         input_layout.addWidget(self.h_input)
         input_layout.addWidget(sep1)
@@ -115,6 +120,7 @@ class TimerPage(QWidget):
             ("60_min", 3600),
         ]
 
+        self._preset_buttons: list[tuple[QPushButton, str]] = []
         for label_key, seconds in preset_values:
             btn = QPushButton(str(tr(label_key, self.config.language)))
             btn.setObjectName("PresetBtn")
@@ -123,6 +129,7 @@ class TimerPage(QWidget):
             btn.clicked.connect(
                 lambda checked, secs=seconds: self._set_preset(secs)
             )
+            self._preset_buttons.append((btn, label_key))
             presets_layout.addWidget(btn)
 
         main_layout.addLayout(presets_layout)
@@ -160,6 +167,10 @@ class TimerPage(QWidget):
         self.m_input.setText(str(m) if m > 0 else "")
         self.s_input.setText(str(s) if s > 0 else "")
 
+    def _set_presets_enabled(self, enabled: bool):
+        for btn, _label_key in self._preset_buttons:
+            btn.setEnabled(enabled)
+
     def _toggle_timer(self):
         lang = self.config.language
         if self._finished:
@@ -168,10 +179,16 @@ class TimerPage(QWidget):
 
         if not self._running:
             if self._time_left == 0:
-                h = int(self.h_input.text() or 0)
-                m = int(self.m_input.text() or 0)
-                s = int(self.s_input.text() or 0)
-                self._total_seconds = h * 3600 + m * 60 + s
+                try:
+                    self._total_seconds = duration_seconds(
+                        self.h_input.text(),
+                        self.m_input.text(),
+                        self.s_input.text(),
+                    )
+                except (TypeError, ValueError):
+                    # Validators normally prevent this, but never crash on
+                    # programmatic/pasted invalid input.
+                    return
                 self._time_left = self._total_seconds
 
             if self._time_left > 0:
@@ -180,6 +197,7 @@ class TimerPage(QWidget):
                 self.start_btn.setText(str(tr("pause", lang)))
                 self.status_label.setText("")
                 self.input_container.setVisible(False)
+                self._set_presets_enabled(False)
                 self._timer.start(1000)
 
                 if self._main_window:
@@ -188,6 +206,9 @@ class TimerPage(QWidget):
             self._running = False
             self.start_btn.setText(str(tr("resume", lang)))
             self._timer.stop()
+
+            if self._main_window:
+                self._main_window.set_has_active_timer(False)
 
     def _reset_timer(self):
         lang = self.config.language
@@ -202,6 +223,7 @@ class TimerPage(QWidget):
         self.status_label.setText("")
         self.start_btn.setText(str(tr("start", lang)))
         self.input_container.setVisible(True)
+        self._set_presets_enabled(True)
         self.h_input.clear()
         self.m_input.clear()
         self.s_input.clear()
@@ -213,19 +235,19 @@ class TimerPage(QWidget):
         if self._time_left > 0:
             self._time_left -= 1
 
-            h = self._time_left // 3600
-            m = (self._time_left % 3600) // 60
-            s = self._time_left % 60
-            self.progress.text = f"{h:02d}:{m:02d}:{s:02d}"
+        self.progress.text = format_hms(self._time_left)
 
-            if self._total_seconds > 0:
-                elapsed = self._total_seconds - self._time_left
-                self.progress.value = elapsed / self._total_seconds
-            else:
-                self.progress.value = 0.0
-
-            self.progress.update()
+        if self._total_seconds > 0:
+            elapsed = self._total_seconds - self._time_left
+            self.progress.value = elapsed / self._total_seconds
         else:
+            self.progress.value = 0.0
+
+        self.progress.update()
+
+        if self._time_left <= 0:
+            # Finish on the tick that reaches zero instead of one second
+            # later (the previous else-branch delayed completion by 1s).
             self._timer_finished()
 
     def _timer_finished(self):
@@ -278,6 +300,8 @@ class TimerPage(QWidget):
         lang = self.config.language
         self.title_label.setText(str(tr("timer", lang)))
         self.presets_label.setText(str(tr("presets", lang)))
+        for btn, label_key in self._preset_buttons:
+            btn.setText(str(tr(label_key, lang)))
         self.h_input.setPlaceholderText(str(tr("hh", lang)))
         self.m_input.setPlaceholderText(str(tr("mm", lang)))
         self.s_input.setPlaceholderText(str(tr("ss", lang)))

@@ -1,15 +1,15 @@
-import math
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QGridLayout,
-    QSizePolicy, QFrame
+    QSizePolicy
 )
-from PyQt6.QtCore import QTimer, Qt, QRectF
-from PyQt6.QtGui import QPainter, QColor, QBrush, QPen, QFont
+from PyQt6.QtCore import Qt, QRectF
+from PyQt6.QtGui import QPainter, QColor, QBrush, QPen
 from datetime import datetime
 
 from config import Config
 from themes import get_theme
 from i18n import tr
+from time_utils import start_second_aligned_timer
 
 
 class BinaryDotWidget(QWidget):
@@ -69,9 +69,7 @@ class BinaryClockPage(QWidget):
         self._dots: list[list[BinaryDotWidget]] = []
         self._setup_ui()
 
-        self._timer = QTimer(self)
-        self._timer.timeout.connect(self._update_display)
-        self._timer.start(1000)
+        self._timer = start_second_aligned_timer(self, self._update_display)
         self._update_display()
 
     def _setup_ui(self):
@@ -103,39 +101,8 @@ class BinaryClockPage(QWidget):
         grid_layout.setSpacing(6)
         grid_layout.setContentsMargins(0, 0, 0, 0)
 
-        # Bit value labels on the left (8, 4, 2, 1)
+        # Row 0: column headers (shift the dots down by 1 row)
         bit_values = [8, 4, 2, 1]
-        for row, val in enumerate(bit_values):
-            label = QLabel(str(val))
-            label.setObjectName("CardTitle")
-            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            label.setFixedWidth(28)
-            grid_layout.addWidget(label, row, 0)
-
-        # Column headers: H H : M M : S S
-        col_headers = ["H", "H", "", "M", "M", "", "S", "S"]
-        header_cols = [1, 2, 3, 4, 5, 6, 7, 8]
-
-        for i, (header, col) in enumerate(zip(col_headers, header_cols)):
-            if header == "":
-                sep = QLabel(":")
-                sep.setObjectName("CardTitle")
-                sep.setAlignment(Qt.AlignmentFlag.AlignCenter)
-                sep.setFixedWidth(16)
-                grid_layout.addWidget(sep, -1, col)
-                continue
-
-        # Actually place headers above the grid, using row index trick
-        # We'll shift the dots down by 1 row and place headers at row 0
-        # Rebuild grid with headers
-
-        # Clear and redo
-        while grid_layout.count():
-            item = grid_layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
-
-        # Row 0: headers
         bit_label_header = QLabel("")
         bit_label_header.setFixedWidth(28)
         grid_layout.addWidget(bit_label_header, 0, 0)
@@ -168,10 +135,6 @@ class BinaryClockPage(QWidget):
         for digit_idx in range(6):
             col_dots = []
             for row, val in enumerate(bit_values):
-                if digit_idx == 0 and row == 0:
-                    # bit value labels
-                    pass
-
                 dot = BinaryDotWidget()
                 actual_col = digit_columns[digit_idx]
                 grid_layout.addWidget(dot, row + 1, actual_col)
@@ -268,9 +231,10 @@ class BinaryClockPage(QWidget):
                         self._dots[col][row].active = is_on
 
     def on_theme_changed(self):
-        for col_dots in self._dots:
-            for dot in col_dots:
-                dot.update()
+        # Refresh every dot, including the legend dots which are not part
+        # of the grid (they previously kept the old theme's colors).
+        for dot in self.findChildren(BinaryDotWidget):
+            dot.update()
 
     def on_language_changed(self):
         lang = self.config.language

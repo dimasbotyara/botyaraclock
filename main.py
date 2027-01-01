@@ -1,7 +1,6 @@
 import sys
 
 from PyQt6.QtWidgets import QApplication
-from PyQt6.QtCore import Qt
 
 from config import APP_NAME, Config
 from setup_wizard import SetupWizard
@@ -12,9 +11,6 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setOrganizationName("botyara")
-
-    if hasattr(Qt, "AA_UseHighDpiPixmaps"):
-        pass
 
     config = Config()
 

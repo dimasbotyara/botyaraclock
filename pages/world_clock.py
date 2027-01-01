@@ -2,15 +2,16 @@ from datetime import datetime
 
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QFrame, QScrollArea, QSizePolicy, QLineEdit, QDialog,
+    QFrame, QScrollArea, QLineEdit, QDialog,
     QDialogButtonBox, QListWidget, QListWidgetItem
 )
-from PyQt6.QtCore import QTimer, Qt
+from PyQt6.QtCore import Qt
 
 import pytz
 
 from config import Config
 from i18n import tr
+from time_utils import format_utc_offset, start_second_aligned_timer
 
 
 ALL_TIMEZONES = [
@@ -222,19 +223,9 @@ class WorldClockCard(QFrame):
         else:
             self.time_label.setText(f"{now.hour:02d}:{now.minute:02d}:{now.second:02d}")
 
-        # Calculate UTC offset
-        utc_offset = now.utcoffset()
-        if utc_offset is not None:
-            total_seconds = int(utc_offset.total_seconds())
-            offset_h = total_seconds // 3600
-            offset_m = abs(total_seconds % 3600) // 60
-            sign = "+" if total_seconds >= 0 else "-"
-            if offset_m:
-                self.offset_label.setText(f"UTC{sign}{abs(offset_h)}:{offset_m:02d}")
-            else:
-                self.offset_label.setText(f"UTC{sign}{abs(offset_h)}")
-        else:
-            self.offset_label.setText("")
+        # Calculate UTC offset (helper handles negative fractional
+        # offsets such as -3:30 correctly).
+        self.offset_label.setText(format_utc_offset(now.utcoffset()))
 
 
 class WorldClockPage(QWidget):
@@ -246,9 +237,7 @@ class WorldClockPage(QWidget):
         self._setup_ui()
         self._load_cities()
 
-        self._timer = QTimer(self)
-        self._timer.timeout.connect(self._update_all)
-        self._timer.start(1000)
+        self._timer = start_second_aligned_timer(self, self._update_all)
         self._update_all()
 
     def _setup_ui(self):
@@ -321,14 +310,19 @@ class WorldClockPage(QWidget):
 
     def _create_city_card(self, city_data: dict):
         card = WorldClockCard(city_data, self.config)
+        timezone_name = city_data.get("timezone", "") if isinstance(city_data, dict) else ""
         card.delete_btn.clicked.connect(
-            lambda: self._remove_city(city_data["timezone"])
+            lambda tz=timezone_name: self._remove_city(tz)
         )
         self._cards.append(card)
         self.scroll_layout.addWidget(card)
 
     def _add_city(self):
-        existing = [c["timezone"] for c in self.config.world_clock_cities]
+        existing = [
+            c.get("timezone")
+            for c in self.config.world_clock_cities
+            if isinstance(c, dict)
+        ]
         dialog = AddCityDialog(self.config, existing, parent=self)
 
         from themes import build_stylesheet
@@ -337,6 +331,9 @@ class WorldClockPage(QWidget):
         if dialog.exec() == QDialog.DialogCode.Accepted:
             city = dialog.get_selected_city()
             if city:
+                # Copy the dict: the dialog returns a reference to the
+                # shared ALL_TIMEZONES entry.
+                city = dict(city)
                 cities = self.config.world_clock_cities
                 cities.append(city)
                 self.config.world_clock_cities = cities
@@ -345,7 +342,11 @@ class WorldClockPage(QWidget):
 
     def _remove_city(self, timezone: str):
         cities = self.config.world_clock_cities
-        cities = [c for c in cities if c["timezone"] != timezone]
+        cities = [
+            c
+            for c in cities
+            if not (isinstance(c, dict) and c.get("timezone") == timezone)
+        ]
         self.config.world_clock_cities = cities
         self.config.save()
         self._load_cities()

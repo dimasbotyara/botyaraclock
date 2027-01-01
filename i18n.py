@@ -59,6 +59,26 @@ TRANSLATIONS = {
         "en": "Lap",
         "ru": "Круг",
     },
+    "laps": {
+        "en": "Laps",
+        "ru": "Круги",
+    },
+    "collapse": {
+        "en": "Collapse",
+        "ru": "Свернуть",
+    },
+    "expand": {
+        "en": "Expand",
+        "ru": "Развернуть",
+    },
+    "quit": {
+        "en": "Quit",
+        "ru": "Выход",
+    },
+    "select_at_least_one_day": {
+        "en": "Please select at least one day for a custom alarm.",
+        "ru": "Выберите хотя бы один день для повторяющегося будильника.",
+    },
     "resume": {
         "en": "Resume",
         "ru": "Продолжить",
